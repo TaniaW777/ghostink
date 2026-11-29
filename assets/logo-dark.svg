@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Ghostink logo">
+  <title>Ghostink</title>
+  <defs>
+    <mask id="eyes">
+      <rect width="256" height="256" fill="#fff"/>
+      <ellipse cx="104" cy="112" rx="11" ry="15" fill="#000"/>
+      <ellipse cx="152" cy="112" rx="11" ry="15" fill="#000"/>
+    </mask>
+  </defs>
+  <path mask="url(#eyes)" fill="#E6EBFF" d="M60 124 C60 74 92 40 128 40 C164 40 196 74 196 124 L196 186 C196 196 188 200 182 192 C176 184 168 184 164 194 C160 204 152 204 148 194 C145 186 140 184 136 190 L136 214 C136 224 120 224 120 214 L120 192 C116 184 110 186 107 194 C103 204 95 204 91 194 C87 184 80 184 74 192 C68 200 60 196 60 186 Z"/>
+  <path fill="#7FA2FF" d="M128 226 C128 226 118 238 118 244 A10 10 0 0 0 138 244 C138 238 128 226 128 226 Z"/>
+</svg>
