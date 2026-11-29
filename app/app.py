@@ -29,6 +29,19 @@ ASSETS_DIR = APP_DIR.parent / "assets"
 ICONS_DIR = ASSETS_DIR / "icons"
 EXAMPLES_PATH = APP_DIR / "examples.json"
 HOW_TAB_ID = "how"
+RESULT_ELEM_ID = "gi-result"
+# Runs in the browser after an analysis: on screens up to 768 px wide, where the result sits far below the
+# Analyze button, scrolls to the result card (smoothly, or instantly if the user asked for reduced motion).
+# Gradio's scroll_to_output has no effect in 6.31: the frontend never reads it.
+SCROLL_TO_RESULT_JS = f"""
+() => {{
+    if (!window.matchMedia("(max-width: 768px)").matches) return;
+    const card = document.getElementById("{RESULT_ELEM_ID}");
+    if (card === null) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    card.scrollIntoView({{ behavior: reduce ? "auto" : "smooth", block: "start" }});
+}}
+"""
 
 # Loaded once, at startup.
 detector = Detector.load("artifacts/v2")
@@ -254,7 +267,7 @@ with gr.Blocks(title=texts.APP_TITLE, analytics_enabled=False) as demo:
                             )
                 with gr.Column(scale=2, min_width=300, elem_classes="gi-panel"):
                     gr.HTML(card_title(texts.CARD_RESULT))
-                    result_html = gr.HTML(components.empty_state_html())
+                    result_html = gr.HTML(components.empty_state_html(), elem_id=RESULT_ELEM_ID)
             with gr.Column(elem_classes="gi-panel"):
                 gr.HTML(card_title(texts.CARD_WHY))
                 gr.HTML(f"<p class='gi-help'>{html.escape(texts.SIGNALS_HELP)}</p>")
@@ -280,7 +293,9 @@ with gr.Blocks(title=texts.APP_TITLE, analytics_enabled=False) as demo:
     text_input.change(on_text_change, inputs=text_input, outputs=[word_counter, analyze_button], api_name="count")
     analyze_button.click(start_analysis, outputs=analyze_button, queue=False, api_name=False).then(
         analyze, inputs=text_input, outputs=[result_html, signals_output], api_name="analyze"
-    ).then(finish_analysis, inputs=text_input, outputs=analyze_button, api_name=False)
+    ).then(finish_analysis, inputs=text_input, outputs=analyze_button, api_name=False).then(
+        None, js=SCROLL_TO_RESULT_JS, queue=False, api_name=False
+    )
     clear_button.click(
         clear, outputs=[text_input, result_html, word_counter, signals_output, analyze_button], api_name="clear"
     )
