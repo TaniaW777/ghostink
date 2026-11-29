@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="https://taniaw777.github.io/ghostink/"><img src="https://img.shields.io/badge/live%20demo-GitHub%20Pages-blueviolet" alt="Live demo"></a>
   <a href="https://github.com/TaniaW777/ghostink/actions/workflows/ci.yml"><img src="https://github.com/TaniaW777/ghostink/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/python-3.13-blue" alt="Python 3.13">
   <img src="https://img.shields.io/badge/TensorFlow-2.21-orange" alt="TensorFlow 2.21">
@@ -20,6 +21,7 @@
 </p>
 
 <p align="center">
+  <a href="https://taniaw777.github.io/ghostink/">Live demo</a> ·
   <a href="#why-ghostink">Why</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#architecture">Architecture</a> ·
@@ -41,6 +43,7 @@
 | **Model** | 160,017 parameters. |
 | **Key result** | On the v2 test set, 82.8% of texts get a verdict; on those, the human false positive rate is 1.4% and the accuracy is 98.4%. |
 | **Honest finding** | Trained on one dataset and tested on the other, the ROC-AUC falls to 0.638 (*recent* → *abstracts*) and 0.473 (*abstracts* → *recent*), close to chance: clear evidence of *shortcut learning*. |
+| **Live demo** | [taniaw777.github.io/ghostink](https://taniaw777.github.io/ghostink/), runs in your browser. |
 | **Try it** | `python app/app.py` |
 
 ## Demo
@@ -57,6 +60,20 @@
 The Ghostink web app: paste a text, get a verdict, the probability that it was written by an AI, and the words that weighed most.
 
 To regenerate the screenshots: `python scripts/take_screenshots.py`
+
+## Live demo
+
+<p align="center"><a href="https://taniaw777.github.io/ghostink/"><img src="reports/figures/web_demo.png" alt="Screenshot of the Ghostink browser demo" width="800"></a></p>
+
+<p align="center"><img src="reports/figures/web_demo_mobile.png" alt="Screenshot of the Ghostink browser demo on a phone" width="260"></p>
+
+**[Open the live demo](https://taniaw777.github.io/ghostink/)**
+
+The live demo runs the same v2 model as the Python app, exported from Keras to a single JSON file (`web/data/model.json`). Its inference is rewritten by hand in plain JavaScript (`web/ghostink.js`), with no ML library. There is no server: the text is analyzed on your device and never leaves it.
+
+**Parity with Keras.** On the parity fixtures (v2 test texts, the app examples and edge cases written to trap the normalization), JavaScript gives the same word ids, word count and verdict as Keras for 308 of 308 fixtures, with a maximum P(AI) gap of 1.192e-7 (tolerance 1e-5). On the whole v2 test set (10,198 texts), 0 verdicts differ and the maximum P(AI) gap is 1.192e-7.
+
+Source: `node web/tests/parity.mjs` for the fixtures; a one-off check on the whole test set, not committed.
 
 ## Why Ghostink
 
@@ -227,6 +244,24 @@ flowchart LR
   TH --> APP["App · CLI · CI"]
 ```
 
+**Browser demo**
+
+```mermaid
+flowchart LR
+  subgraph PY["Python · offline"]
+    K["artifacts/v2<br/>model.keras · calibration.json"] --> X["scripts/export_web_model.py"]
+    X --> J["web/data/model.json<br/>vocabulary · weights · thresholds"]
+    K --> F["scripts/make_parity_fixtures.py"]
+    F --> T["web/tests/fixtures.json"]
+  end
+  subgraph BR["Browser · GitHub Pages"]
+    J --> G["ghostink.js<br/>normalize · tokenize · average · sigmoid · decide"]
+    G --> U["index.html<br/>result card · gauge · word signals"]
+  end
+  T --> P["parity.mjs<br/>JavaScript = Keras within 1e-5"]
+  G --> P
+```
+
 **Repository structure**
 
 ```text
@@ -271,6 +306,7 @@ ghostink/
 | Hugging Face `datasets` | Data access | Loads public datasets by ID, so the data is reproducible without being redistributed in this repository. |
 | PyYAML | Configuration | Experiments are driven by config files: v1 and v2 differ only by their YAML. |
 | Gradio 6.31 | Web interface | A clean, accessible ML interface in pure Python, deployable to Hugging Face Spaces. |
+| Vanilla JavaScript + GitHub Pages | Browser demo | Free, instant hosting with no server: inference runs on the user's device, so the text is never transmitted. No framework and no ML library keep the page small and auditable. |
 | Matplotlib | Figures | Reliability diagrams, confusion matrices and word-influence charts in `reports/`. |
 | pytest · ruff | Quality | Unit tests for normalization, splits, thresholds and prediction; fast linting. |
 | GitHub Actions | CI | Lint and tests on every push, without training or downloading data. |
@@ -296,6 +332,8 @@ What **is** versioned: the code, the configurations, the metric reports and the 
 - The app has no flagging feature, so texts cannot be saved through the interface.
 - The prediction code makes no network call.
 - Gradio usage analytics are disabled (`analytics_enabled=False`).
+
+**In the browser demo**, the text is analyzed by JavaScript on your device and is never sent anywhere. The page makes no request outside its own site (no CDN, no remote font, no analytics, no tracker), and a strict content security policy in `web/index.html` restricts every resource to the site itself: `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'`. The page stores nothing: no `localStorage`, no `sessionStorage`, no IndexedDB and no cookie.
 
 Privacy by design: the safest data is the data you never keep.
 
@@ -449,6 +487,14 @@ python -m human_or_ai.compare --versions v1 v2
 
 # 8. Run the tests
 pytest
+
+# 9. Preview the browser demo locally on http://127.0.0.1:8000
+python scripts/serve_web.py
+
+# 10. Regenerate the browser model and check parity with Keras (requires Node.js)
+python scripts/export_web_model.py
+python scripts/make_parity_fixtures.py
+node web/tests/parity.mjs
 ```
 
 **macOS / Linux (bash)**
@@ -482,6 +528,14 @@ python -m human_or_ai.compare --versions v1 v2
 
 # 8. Run the tests
 pytest
+
+# 9. Preview the browser demo locally on http://127.0.0.1:8000
+python scripts/serve_web.py
+
+# 10. Regenerate the browser model and check parity with Keras (requires Node.js)
+python scripts/export_web_model.py
+python scripts/make_parity_fixtures.py
+node web/tests/parity.mjs
 ```
 
 To reproduce the v1 baseline as well, run `python -m human_or_ai.train --version v1` and `python -m human_or_ai.diagnose --version v1`.
