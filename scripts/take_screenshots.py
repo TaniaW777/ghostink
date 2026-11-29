@@ -6,9 +6,10 @@ Usage (from the repository root, with the development dependencies installed):
     python scripts/take_screenshots.py
 
 The script starts the app in a subprocess (GHOSTINK_NO_BROWSER=1), waits for it, takes three
-full-page screenshots (desktop light, desktop dark, mobile) after analyzing the example
-"AI text (test set)", then stops the app, even after an error. Every network request to a host
-other than 127.0.0.1 or localhost is recorded and reported at the end.
+screenshots after analyzing the example "AI text (test set)": desktop light and desktop dark as
+full pages, mobile as the visible screen only, once the app has scrolled to the result. It then
+stops the app, even after an error. Every network request to a host other than 127.0.0.1 or
+localhost is recorded and reported at the end.
 """
 
 from __future__ import annotations
@@ -58,8 +59,12 @@ def wait_for_app(process: subprocess.Popen) -> None:
     raise TimeoutError(f"The app did not answer on {URL} within {STARTUP_TIMEOUT_S} s.")
 
 
-def run_scenario(page, url: str, output: Path) -> tuple[bool, int, int]:
-    """Load the app, analyze the AI example, save a full-page screenshot.
+def run_scenario(page, url: str, output: Path, full_page: bool = True) -> tuple[bool, int, int]:
+    """Load the app, analyze the AI example, save a screenshot (full page, or the visible screen only).
+
+    Records the scroll position just before clicking Analyze and after the result. With ``full_page=False``
+    (mobile), waits until the app has scrolled so that the top of the result card (#gi-result) is on screen;
+    with ``full_page=True`` (desktop), raises if the app changed the scroll position.
 
     Returns whether `.dark` is set, `document.documentElement.scrollWidth` and the viewport width (CSS px).
     Raises if the verdict title has the body text color (its verdict color was overridden).
@@ -71,6 +76,8 @@ def run_scenario(page, url: str, output: Path) -> tuple[bool, int, int]:
         "() => { const b = document.querySelector('button.gi-primary'); return b !== null && !b.disabled; }",
         timeout=30_000,
     )
+    analyze.scroll_into_view_if_needed()
+    scroll_before = page.evaluate("window.scrollY")
     analyze.click()
     page.locator(".gi-card .gi-card-head").wait_for(state="visible", timeout=120_000)
     page.wait_for_function(
@@ -78,7 +85,15 @@ def run_scenario(page, url: str, output: Path) -> tuple[bool, int, int]:
         arg=texts.BUTTON_ANALYZE,
         timeout=60_000,
     )
-    page.wait_for_timeout(500)
+    page.wait_for_timeout(1500)  # leaves time for the smooth scroll to end
+    if not full_page:
+        page.wait_for_function(
+            "before => { const r = document.getElementById('gi-result').getBoundingClientRect();"
+            " return window.scrollY > before && r.top > -1 && r.top < window.innerHeight; }",  # -1: sub-pixel rounding
+            arg=scroll_before,
+            timeout=10_000,
+        )
+    card_top = page.evaluate("Math.round(document.getElementById('gi-result').getBoundingClientRect().top)")
     verdict = page.locator(".gi-card .gi-card-head").inner_text().strip()
     is_dark = page.evaluate("document.querySelector('.dark') !== null")
     scroll_width = page.evaluate("document.documentElement.scrollWidth")
@@ -87,9 +102,16 @@ def run_scenario(page, url: str, output: Path) -> tuple[bool, int, int]:
         " getComputedStyle(document.querySelector('.gi-card .gi-card-explanation')).color]"
     )
     viewport_width = page.viewport_size["width"]
-    page.screenshot(path=str(output), full_page=True)
+    scroll_after = page.evaluate("window.scrollY")
+    viewport_height = page.viewport_size["height"]
+    if full_page and scroll_after != scroll_before:
+        raise RuntimeError(f"{output.name}: the scroll position moved from {scroll_before} to {scroll_after} px.")
+    page.screenshot(path=str(output), full_page=full_page)
     print(
-        f"{output.relative_to(ROOT)}: verdict {verdict!r}, .dark applied: {is_dark}, "
+        f"{output.relative_to(ROOT)}: verdict {verdict!r}, full page: {full_page}, "
+        f"scrollY {scroll_before} -> {scroll_after} px, result card top at {card_top} px "
+        f"in a {viewport_height} px high viewport, "
+        f".dark applied: {is_dark}, "
         f"scrollWidth {scroll_width} px for a {viewport_width} px viewport, "
         f"verdict title color {title_color} (body text {body_color})"
     )
@@ -117,21 +139,27 @@ def main() -> int:
             browser = playwright.chromium.launch()
             try:
                 scenarios = [
-                    ({"viewport": {"width": 1280, "height": 800}, "device_scale_factor": 2}, URL, "app_screenshot.png"),
+                    (
+                        {"viewport": {"width": 1280, "height": 800}, "device_scale_factor": 2},
+                        URL,
+                        "app_screenshot.png",
+                        True,
+                    ),
                     (
                         {"viewport": {"width": 1280, "height": 800}, "device_scale_factor": 2},
                         URL + "?__theme=dark",
                         "app_screenshot_dark.png",
+                        True,
                     ),
-                    (dict(playwright.devices["iPhone 13"]), URL, "app_screenshot_mobile.png"),
+                    (dict(playwright.devices["iPhone 13"]), URL, "app_screenshot_mobile.png", False),
                 ]
-                for options, url, name in scenarios:
+                for options, url, name, full_page in scenarios:
                     options.pop("default_browser_type", None)
                     context = browser.new_context(**options)
                     context.on("request", record)
                     try:
                         is_dark, scroll_width, viewport_width = run_scenario(
-                            context.new_page(), url, FIGURES_DIR / name
+                            context.new_page(), url, FIGURES_DIR / name, full_page
                         )
                     finally:
                         context.close()
