@@ -184,7 +184,6 @@ ABOUT = " ".join(text for _, text in ABOUT_PARAGRAPHS)
 
 # Header links
 GITHUB_URL = "https://github.com/TaniaW777/ghostink"
-GITHUB_LINK_LABEL = "Source code on GitHub"
 GITHUB_LINK_TEXT = "GitHub"
 HOW_IT_WORKS_LINK_LABEL = "How it works"
 LOGO_ALT = "Ghostink logo"

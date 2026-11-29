@@ -370,6 +370,7 @@ The first model (v1) scored **96.0%** accuracy on its test set. That number look
 - **Probable bias against non-native English writers**, reported for AI detectors in general by Liang et al. (2023). It has not been measured for this model.
 - **The model ignores word order**: averaging the word embeddings turns each text into a bag of words.
 - **The real-world test set is not filled yet**: `eval/real_world/real_world.csv` only contains its header.
+- Screen readers may announce the Analyze button label twice (a Gradio limitation).
 
 ## Ethics
 

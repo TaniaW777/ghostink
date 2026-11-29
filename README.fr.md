@@ -370,6 +370,7 @@ Le premier modèle (v1) obtenait **96.0 %** d'accuracy sur son test. Ce chiffre 
 - **Biais probable contre les personnes qui écrivent en anglais sans être natives**, signalé pour les détecteurs d'IA en général par Liang et al. (2023). Il n'a pas été mesuré pour ce modèle.
 - **Le modèle ignore l'ordre des mots** : la moyenne des embeddings transforme chaque texte en sac de mots.
 - **Le jeu de test « vraie vie » n'est pas encore rempli** : `eval/real_world/real_world.csv` ne contient que son en-tête.
+- Les lecteurs d'écran peuvent annoncer deux fois le libellé du bouton Analyze (une limite de Gradio).
 
 ## Éthique
 
