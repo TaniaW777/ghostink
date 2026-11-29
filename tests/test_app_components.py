@@ -45,6 +45,18 @@ def test_result_card_title_and_icon(verdict):
     assert "{min_words}" not in out
 
 
+def test_not_enough_text_card_has_no_gauge():
+    info = texts.VERDICTS["Not enough text"]
+    out = components.result_card_html("Not enough text", 0.87, T_HUMAN, T_AI, min_words=MIN_WORDS)
+    assert info["title"] in out
+    assert f"lucide-{info['icon']}" in out
+    assert "gi-card-explanation" in out and "gi-advice" in out
+    assert "P(AI)" not in out
+    assert "0.870" not in out and "Human up to" not in out
+    decided = components.result_card_html("AI", 0.87, T_HUMAN, T_AI, min_words=MIN_WORDS)
+    assert "P(AI) = 0.870" in decided
+
+
 def test_gauge_shows_given_thresholds():
     out = components.gauge_html(0.87, T_HUMAN, T_AI)
     assert "P(AI) = 0.870" in out

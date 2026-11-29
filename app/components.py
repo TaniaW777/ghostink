@@ -196,19 +196,21 @@ def result_card_html(verdict: str, p_ai: float, t_human: float, t_ai: float, min
     """Result card: illustration, icon and title in the verdict color, explanation, gauge, advice.
 
     ``min_words`` (from calibration.json) fills the ``{min_words}`` placeholder of the texts.
+    For "Not enough text" the gauge and P(AI) are left out: no probability is meaningful there.
     """
     info = texts.VERDICTS[verdict]
 
     def fill(template: str) -> str:
         return template if min_words is None else template.replace("{min_words}", str(int(min_words)))
 
+    gauge = "" if verdict == "Not enough text" else gauge_html(p_ai, t_human, t_ai)
     return (
         "<div class='gi-card'>"
         f"{load_illustration(info['illustration'])}"
         f"<div class='gi-card-head gi-tone' style='{_tone(VERDICT_COLORS[verdict])}'>"
         f"{load_icon(info['icon'], 26)}<span>{html.escape(info['title'])}</span></div>"
         f"<div class='gi-card-explanation'>{html.escape(fill(info['explanation']))}</div>"
-        f"{gauge_html(p_ai, t_human, t_ai)}"
+        f"{gauge}"
         f"<div class='gi-advice'>{html.escape(fill(info['advice']))}</div>"
         "</div>"
     )
